@@ -98,7 +98,7 @@ services: [
   },
   {
     title: "Thumbnail Design",
-    description: "Scroll-stopping thumbnails designed in both 16:9 (YouTube lONG) and 9:16 (Shorts/Reels) formats to maximize click-through.",
+    description: "Scroll-stopping thumbnails designed in both 16:9 (YouTube long-form) and 9:16 (Shorts/Reels) formats to maximize click-through.",
     icon: "palette",
   },
 ],
@@ -154,12 +154,12 @@ projects: [
   title: "Roblox - The House of Creation",
   thumbnail: "https://i.ytimg.com/vi/9S4oqQVanLc/maxresdefault.jpg",
   videoType: "gdrive",
-  videoSrc: "https://drive.google.com/file/d/1UR-Ir9fwxXcEInPCekWiYiWnPQ-OaahY/view?usp=sharing ",
+  videoSrc: "https://drive.google.com/file/d/1UR-Ir9fwxXcEInPCekWiYiWnPQ-OaahY/view?usp=sharing",
   category: "Gaming",
 },
 
 {
-  id: "itskukuyt-short-14",
+  id: "itskukuyt-outlast",
   title: "Outlast",
   thumbnail: "https://i.ytimg.com/vi/BpaVK4JKwMs/maxresdefault.jpg",
   videoType: "gdrive",
@@ -302,7 +302,7 @@ projects: [
     
 {
   image: "assets/thumbnails/26.png",
-  title: "Shift at Midnightl",
+  title: "Shift at Midnight",
   category: "Gaming",
   orientation: "16:9",
 },

@@ -8,6 +8,26 @@
   const CFG = window.SITE_CONFIG || {};
 
   /* ---------------------------------------------------------------------
+     CONFIG CLEAN-UP — runs before anything renders.
+     Guarantees unique project ids (duplicate ids made the wrong video open)
+     and trims stray spaces from links.
+     ------------------------------------------------------------------- */
+  (function normalizeConfig() {
+    const seen = new Set();
+    (CFG.projects || []).forEach((p, i) => {
+      let id = p.id || `project-${i + 1}`;
+      while (seen.has(id)) id += `-${i + 1}`;
+      seen.add(id);
+      p.id = id;
+      if (typeof p.videoSrc === "string") p.videoSrc = p.videoSrc.trim();
+      if (typeof p.thumbnail === "string") p.thumbnail = p.thumbnail.trim();
+    });
+  })();
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let lastFocus = null; // element to return focus to when a dialog closes
+
+  /* ---------------------------------------------------------------------
      ICONS (inline SVG strings, reused across contact list / footer)
      ------------------------------------------------------------------- */
   const ICONS = {
@@ -197,13 +217,16 @@ if (favicon) {
 
     // Footer social icons (reuse same set, icon-only)
     const footerSocials = document.getElementById("footer-socials");
-    const socialKeys = ["facebook", "whatsapp", "viber", "telegram", "email"];
-    footerSocials.innerHTML = socialKeys
-      .filter((k) => c[k])
-      .map((k) => {
-        const href = k === "email" ? `mailto:${c.email}` : c[k];
-        return `<a href="${esc(href)}" target="_blank" rel="noopener" aria-label="${k}">${ICONS[k]}</a>`;
-      })
+    const tgUser = (c.telegramUsername || "").replace(/^@/, "");
+    const footerLinks = [
+      ["facebook", c.facebook],
+      ["whatsapp", c.whatsapp],
+      ["viber", c.viber],
+      ["telegram", c.telegram || (tgUser ? `https://t.me/${tgUser}` : "")],
+      ["email", c.email ? `mailto:${c.email}` : ""],
+    ].filter(([, href]) => href);
+    footerSocials.innerHTML = footerLinks
+      .map(([k, href]) => `<a href="${esc(href)}"${k === "email" ? "" : ' target="_blank" rel="noopener"'} aria-label="${k}">${ICONS[k]}</a>`)
       .join("");
   }
 
@@ -298,15 +321,25 @@ if (favicon) {
       .map((t) => {
         const orientation = t.orientation === "9:16" ? "916" : "169";
         const ratioClass = orientation === "916" ? "ratio-916" : "ratio-169";
+        // YouTube-style card: avatar + title + sub-line. Optional config fields:
+        // channel, views, time, duration (nothing is invented if you leave them out)
+        const channel = t.channel || t.title || "";
+        let hue = 0;
+        for (const ch of channel) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+        const meta = [t.channel || t.category, t.views, t.time].filter(Boolean).join(" • ");
         return `
-      <article class="thumbnail-card orientation-${orientation} reveal in-view">
+      <article class="thumbnail-card yt orientation-${orientation} reveal in-view">
         <div class="thumbnail-media ${ratioClass}">
           <img src="${esc(t.image)}" alt="${esc(t.title || "Thumbnail design")}" loading="lazy">
-          <span class="thumbnail-ratio-badge">${esc(t.orientation || "16:9")}</span>
+          ${t.duration ? `<span class="yt-duration">${esc(t.duration)}</span>` : ""}
         </div>
-        <div class="thumbnail-body">
-          <p class="thumbnail-title">${esc(t.title || "")}</p>
-          <p class="thumbnail-category">${esc(t.category || "")}</p>
+        <div class="thumbnail-body yt-body">
+          <span class="yt-avatar" style="--hue:${hue}" aria-hidden="true">${esc(channel.trim().charAt(0).toUpperCase() || "•")}</span>
+          <div class="yt-text">
+            <p class="thumbnail-title">${esc(t.title || "")}</p>
+            <p class="thumbnail-category">${esc(meta)}</p>
+          </div>
+          <svg class="yt-kebab" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
         </div>
       </article>`;
       })
@@ -392,19 +425,24 @@ if (favicon) {
 
     track.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") return; // let native touch scrolling handle this
+      if (track.classList.contains("is-grid")) return; // no dragging in grid view
       isDown = true;
       dragged = false;
       startX = e.clientX;
       startScroll = track.scrollLeft;
-      track.classList.add("dragging");
-      track.setPointerCapture(e.pointerId);
     });
 
     track.addEventListener("pointermove", (e) => {
       if (!isDown) return;
       const dx = e.clientX - startX;
-      if (Math.abs(dx) > 4) dragged = true;
-      track.scrollLeft = startScroll - dx;
+      if (!dragged && Math.abs(dx) > 4) {
+        // only start "dragging" (and capture the pointer) once the mouse really moved,
+        // otherwise the capture would swallow plain clicks on the thumbnails
+        dragged = true;
+        track.classList.add("dragging");
+        track.setPointerCapture(e.pointerId);
+      }
+      if (dragged) track.scrollLeft = startScroll - dx;
     });
 
     const endDrag = () => {
@@ -441,6 +479,7 @@ if (favicon) {
     document.getElementById("lightbox-next").hidden = !nav;
 
     const modal = document.getElementById("thumb-lightbox");
+    if (modal.hidden) lastFocus = document.activeElement;
     modal.hidden = false;
     document.body.style.overflow = "hidden";
     document.getElementById("lightbox-close").focus();
@@ -451,6 +490,7 @@ if (favicon) {
     modal.hidden = true;
     document.body.style.overflow = "";
     document.getElementById("lightbox-image").src = "";
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   }
 
   function wireLightbox() {
@@ -631,6 +671,7 @@ function getEmbedUrl(type, src) {
       linkEl.style.display = "none";
     }
 
+    lastFocus = document.activeElement;
     modal.hidden = false;
     document.body.style.overflow = "hidden";
     document.getElementById("video-modal-close").focus();
@@ -641,6 +682,7 @@ function getEmbedUrl(type, src) {
     document.getElementById("video-modal-media").innerHTML = "";
     modal.hidden = true;
     document.body.style.overflow = "";
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   }
 
   function wireModal() {
@@ -687,7 +729,8 @@ function getEmbedUrl(type, src) {
  function wireThemeToggle() {
   const root = document.documentElement;
   const btn = document.getElementById("theme-toggle");
-  const stored = localStorage.getItem("theme");
+  let stored = null;
+  try { stored = localStorage.getItem("theme"); } catch (e) { /* storage blocked */ }
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const initial = stored || (prefersDark ? "dark" : "light");
 
@@ -701,7 +744,7 @@ function getEmbedUrl(type, src) {
     const next = current === "dark" ? "light" : "dark";
 
     root.setAttribute("data-theme", next);
-    localStorage.setItem("theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) { /* storage blocked */ }
 
     // Update profile image instantly
     renderProfile();
@@ -714,16 +757,22 @@ function getEmbedUrl(type, src) {
   function wireMobileNav() {
     const toggle = document.getElementById("nav-toggle");
     const nav = document.getElementById("main-nav");
-    toggle.addEventListener("click", () => {
-      const isOpen = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", String(isOpen));
+
+    function setOpen(open) {
+      nav.classList.toggle("open", open);
+      document.body.classList.toggle("nav-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    }
+
+    toggle.addEventListener("click", () => setOpen(!nav.classList.contains("open")));
+    nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && nav.classList.contains("open")) { setOpen(false); toggle.focus(); }
     });
-    nav.querySelectorAll("a").forEach((a) =>
-      a.addEventListener("click", () => {
-        nav.classList.remove("open");
-        toggle.setAttribute("aria-expanded", "false");
-      })
-    );
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 1000 && nav.classList.contains("open")) setOpen(false);
+    });
   }
 
   /* ---------------------------------------------------------------------
@@ -835,6 +884,171 @@ function getEmbedUrl(type, src) {
   }
 
   /* ---------------------------------------------------------------------
+     VIEW TOGGLES — portfolio: grid / list · thumbnails: slider / grid
+     (the choice is remembered in the visitor's browser)
+     ------------------------------------------------------------------- */
+  function wireViewToggles() {
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } },
+    };
+
+    const groups = {
+      portfolio: {
+        key: "portfolioView",
+        allowed: ["grid", "list"],
+        def: "grid",
+        apply(v) {
+          const g = document.getElementById("portfolio-grid");
+          g.classList.toggle("view-list", v === "list");
+          g.classList.toggle("view-grid", v !== "list");
+        },
+      },
+      thumbs: {
+        key: "thumbView",
+        allowed: ["carousel", "grid"],
+        def: "carousel",
+        apply(v) {
+          const track = document.getElementById("thumbnails-track");
+          const wrap = track && track.closest(".carousel-wrap");
+          if (!track) return;
+          track.classList.toggle("is-grid", v === "grid");
+          if (wrap) wrap.classList.toggle("is-grid", v === "grid");
+          track.scrollTo({ left: 0 });
+          updateCarouselNav();
+        },
+      },
+    };
+
+    document.querySelectorAll(".view-toggle").forEach((box) => {
+      const cfg = groups[box.dataset.viewGroup];
+      if (!cfg) return;
+      const buttons = box.querySelectorAll(".view-btn");
+
+      function set(v, save) {
+        if (!cfg.allowed.includes(v)) v = cfg.def;
+        cfg.apply(v);
+        buttons.forEach((b) => {
+          const on = b.dataset.view === v;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+        if (save) store.set(cfg.key, v);
+      }
+
+      buttons.forEach((b) => b.addEventListener("click", () => set(b.dataset.view, true)));
+      set(store.get(cfg.key) || cfg.def, false);
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     EXTRAS — hero waveform + stats, scroll progress, scroll-spy, focus trap,
+     card tilt, structured data
+     ------------------------------------------------------------------- */
+  function wireExtras() {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const p = CFG.profile || {};
+    const c = CFG.contact || {};
+
+    // --- Hero waveform bars ---
+    const wave = $("#hero-waveform");
+    if (wave) {
+      let html = "";
+      for (let i = 0; i < 72; i++) {
+        const base = 18 + Math.abs(Math.sin(i * 0.55) * 52) + ((i * 37) % 17);
+        html += `<span style="--h:${Math.min(base, 96).toFixed(0)}%;--d:${((i * 0.07) % 1.4).toFixed(2)}s"></span>`;
+      }
+      wave.innerHTML = html;
+    }
+
+    // --- Scroll progress bar + header shadow ---
+    const bar = document.createElement("div");
+    bar.className = "scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.prepend(bar);
+    const header = $("#site-header");
+    let ticking = false;
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+      if (header) header.classList.toggle("is-scrolled", window.scrollY > 8);
+      ticking = false;
+    };
+    window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    onScroll();
+
+    // --- Scroll-spy: highlight the current section in the menu ---
+    const navLinks = $$("#main-nav a");
+    const spy = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          navLinks.forEach((a) => {
+            const on = a.getAttribute("href") === `#${en.target.id}`;
+            a.classList.toggle("is-active", on);
+            if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+          });
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    navLinks.forEach((a) => {
+      const sec = $(a.getAttribute("href"));
+      if (sec) spy.observe(sec);
+    });
+
+    // --- Keep Tab focus inside open dialogs ---
+    ["video-modal", "thumb-lightbox"].forEach((id) => {
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab" || m.hidden) return;
+        const f = $$("button, a[href], [tabindex]:not([tabindex='-1'])", m).filter((x) => !x.hidden && x.offsetParent !== null);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    });
+
+    // --- Gentle 3D tilt on project cards (mouse only) ---
+    if (!reduceMotion && window.matchMedia("(hover: hover)").matches) {
+      const grid = $("#portfolio-grid");
+      if (grid) {
+        grid.addEventListener("pointermove", (e) => {
+          const card = e.target.closest(".project-card");
+          if (!card || grid.classList.contains("view-list")) return;
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          card.style.transform = `perspective(700px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg) translateY(-5px)`;
+        });
+        grid.addEventListener("pointerout", (e) => {
+          const card = e.target.closest(".project-card");
+          if (card) card.style.transform = "";
+        });
+      }
+    }
+
+    // --- Structured data for search engines ---
+    if (p.name) {
+      const ld = document.createElement("script");
+      ld.type = "application/ld+json";
+      ld.textContent = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: p.name,
+        jobTitle: p.title,
+        description: p.tagline,
+        email: c.email ? `mailto:${c.email}` : undefined,
+        sameAs: [c.facebook].filter(Boolean),
+      });
+      document.head.appendChild(ld);
+    }
+  }
+
+  /* ---------------------------------------------------------------------
      INIT
      ------------------------------------------------------------------- */
   document.addEventListener("DOMContentLoaded", () => {
@@ -858,5 +1072,7 @@ function getEmbedUrl(type, src) {
     wireThumbnailCarousel();
     wireLightbox();
     wireSectionNav();
+    wireViewToggles();
+    wireExtras();
   });
 })();
