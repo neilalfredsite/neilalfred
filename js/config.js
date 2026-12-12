@@ -133,6 +133,15 @@ services: [
   // ---------------------------------------------------------------------
 projects: [
 {
+  id: "DRVNGE-shorts1",
+  title: "CH13: Rest Stop",
+  thumbnail: "https://drive.google.com/thumbnail?id=1TQQA905KT9Ow6mKgBbVosAyG5ClPSMfk&sz=w1280",
+  videoType: "gdrive",
+  videoSrc: "https://drive.google.com/file/d/1TQQA905KT9Ow6mKgBbVosAyG5ClPSMfk/view?usp=drive_link",
+  category: "Gaming",
+},
+
+{
   id: "itskukuyt-short-14",
   title: "Roblox - Animal Hospital",
   thumbnail: "https://i.ytimg.com/vi/4mzLeFYrLYU/maxresdefault.jpg",
