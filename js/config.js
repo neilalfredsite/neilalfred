@@ -263,6 +263,13 @@ projects: [
   thumbnails: [
 
 
+ {
+  image: "assets/thumbnails/32.png",
+  title: "Fleshbound",
+  category: "Gaming",
+  orientation: "16:9",
+},
+
 
  {
   image: "assets/thumbnails/31.png",
