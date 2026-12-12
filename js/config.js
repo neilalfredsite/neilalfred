@@ -135,9 +135,9 @@ projects: [
 {
   id: "DRVNGE-shorts1",
   title: "CH13: Rest Stop",
-  thumbnail: "https://drive.google.com/thumbnail?id=1TQQA905KT9Ow6mKgBbVosAyG5ClPSMfk&sz=w1280",
+  thumbnail: "https://drive.google.com/thumbnail?id=1MkoXXRFOpg1vQcb-ED6ZPDDpBc35G5ee&sz=w1280",
   videoType: "gdrive",
-  videoSrc: "https://drive.google.com/file/d/1TQQA905KT9Ow6mKgBbVosAyG5ClPSMfk/view?usp=drive_link",
+  videoSrc: "https://drive.google.com/file/d/1MkoXXRFOpg1vQcb-ED6ZPDDpBc35G5ee/view?usp=sharing",
   category: "Gaming",
 },
 
